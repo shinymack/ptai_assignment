@@ -1,0 +1,71 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+.eggs/
+dist/
+build/
+.venv/
+venv/
+env/
+.Python
+
+# uv
+.uv/
+
+# Testing / type checking
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.xml
+
+# SQLite test artefacts
+*.db
+*.db-shm
+*.db-wal
+
+# Node / Bun
+node_modules/
+client/node_modules/
+client/dist/
+bun.lockb
+
+# Vite
+dist/
+.vite/
+
+# Environment files - NEVER commit these
+.env
+.env.local
+.env.*.local
+server/.env
+client/.env
+
+# Keep examples
+!.env.example
+!server/.env.example
+!client/.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Editors
+.idea/
+.vscode/
+*.code-workspace
+
+# Docker
+.dockerignore
+
+# Logs
+*.log
+logs/
