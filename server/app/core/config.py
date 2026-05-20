@@ -1,4 +1,5 @@
 from functools import lru_cache
+import json
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,7 +36,17 @@ class Settings(BaseSettings):
     @classmethod
     def split_cors_origins(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            raw_value = value.strip()
+            if not raw_value:
+                return []
+            if raw_value.startswith("["):
+                parsed = json.loads(raw_value)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ORIGINS JSON value must be a list.")
+                return [str(origin).strip() for origin in parsed if str(origin).strip()]
+            raise ValueError(
+                "CORS_ORIGINS must be a JSON array string, for example [\"https://app.vercel.app\"].",
+            )
         return value
 
 

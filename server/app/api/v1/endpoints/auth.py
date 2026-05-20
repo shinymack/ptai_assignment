@@ -22,15 +22,16 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
     """Centralises cookie configuration so both login and register set identical options.
-    httponly=True: JS cannot read the cookie - XSS cannot steal tokens.
-    samesite='strict': browser won't send cookie on cross-site requests - blocks CSRF.
-    secure=True in production: cookie only sent over HTTPS."""
+    httponly=True: JS cannot read the cookie.
+    samesite='none' + secure=True in production: required for cross-domain cookies (e.g. Vercel frontend + backend on different subdomains).
+    samesite='strict' in development: tighter but works fine on localhost."""
     settings = get_settings()
+    samesite = "none" if settings.secure_cookies else "strict"
     response.set_cookie(
         key="access_token",
         value=access_token,
         httponly=True,
-        samesite="strict",
+        samesite=samesite,
         secure=settings.secure_cookies,
         max_age=settings.jwt_expire_minutes * 60,
     )
@@ -38,10 +39,17 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str)
         key="refresh_token",
         value=refresh_token,
         httponly=True,
-        samesite="strict",
+        samesite=samesite,
         secure=settings.secure_cookies,
         max_age=settings.jwt_refresh_expire_days * 86400,
     )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    settings = get_settings()
+    samesite = "none" if settings.secure_cookies else "strict"
+    response.delete_cookie("access_token", samesite=samesite, secure=settings.secure_cookies, httponly=True)
+    response.delete_cookie("refresh_token", samesite=samesite, secure=settings.secure_cookies, httponly=True)
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -81,12 +89,13 @@ def refresh(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="No refresh token cookie present.")
 
     settings = get_settings()
+    samesite = "none" if settings.secure_cookies else "strict"
     new_access_token = refresh_access_token(db, refresh_token)
     response.set_cookie(
         key="access_token",
         value=new_access_token,
         httponly=True,
-        samesite="strict",
+        samesite=samesite,
         secure=settings.secure_cookies,
         max_age=settings.jwt_expire_minutes * 60,
     )
@@ -103,8 +112,7 @@ def logout(
     Even if the client ignores the cookie deletion, the revoked JTI prevents reuse."""
     if refresh_token:
         revoke_refresh_token(db, refresh_token)
-    response.delete_cookie("access_token")
-    response.delete_cookie("refresh_token")
+    _clear_auth_cookies(response)
 
 
 @router.get("/me", response_model=UserPublic)

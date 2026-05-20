@@ -52,8 +52,8 @@ Backend-first take-home built with FastAPI, PostgreSQL, Redis, and React. JWT au
 
 Cookies are set with:
 - `HttpOnly` - not accessible via `document.cookie` or any JS
-- `SameSite=Strict` - not sent on cross-site requests (CSRF protection)
-- `Secure=True` in production (set `SECURE_COOKIES=true` in env)
+- `SameSite=Strict` in local dev, `SameSite=None` when `SECURE_COOKIES=true` in production
+- `Secure=True` in production (required for `SameSite=None`)
 
 ---
 
@@ -128,7 +128,7 @@ docker compose up -d --build
 | `JWT_EXPIRE_MINUTES` | Access token lifetime in minutes (default: 15) |
 | `JWT_REFRESH_EXPIRE_DAYS` | Refresh token lifetime in days (default: 7) |
 | `SECURE_COOKIES` | Set to `true` in production (HTTPS only) — default: `false` |
-| `CORS_ORIGINS` | Comma-separated allowed origins |
+| `CORS_ORIGINS` | Allowed origins. Use a JSON array string, for example `["https://app.vercel.app"]` |
 | `BOOTSTRAP_ADMIN_EMAIL` | Seed admin email (created on startup if missing) |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Seed admin password |
 | `BOOTSTRAP_ADMIN_NAME` | Seed admin display name |
@@ -170,6 +170,40 @@ uv run pytest -v
 ```
 
 6 tests covering: register, login, duplicate rejection, full task CRUD, ownership isolation, and admin user listing. Tests use `TestClient` which maintains a cookie jar automatically - no manual `Authorization` headers needed.
+
+---
+
+## Vercel Deployment (Two Projects)
+
+### 1) Deploy backend (`server/`) on Vercel
+
+- Create a new Vercel project.
+- Set **Root Directory** to `server`.
+- Framework preset: **Other**.
+- Keep [server/vercel.json](/home/shinymack/projects/primetrade_assignment/server/vercel.json) as-is.
+- Set these environment variables in Vercel:
+  - `DATABASE_URL=postgresql+psycopg://...`
+  - `REDIS_URL=redis://...`
+  - `JWT_SECRET=<32+ character secret>`
+  - `JWT_EXPIRE_MINUTES=15`
+  - `JWT_REFRESH_EXPIRE_DAYS=7`
+  - `SECURE_COOKIES=true`
+  - `CORS_ORIGINS=["https://<your-frontend>.vercel.app"]` (JSON array string, not comma-separated text)
+  - optional: `BOOTSTRAP_ADMIN_*`
+
+### 2) Deploy frontend (`client/`) on Vercel
+
+- Create a second Vercel project.
+- Set **Root Directory** to `client`.
+- Set:
+  - `VITE_API_BASE_URL=https://<your-backend>.vercel.app/api/v1`
+
+### 3) Post-deploy checks
+
+- `GET https://<backend>.vercel.app/api/v1/health` returns 200.
+- Register/login works from deployed frontend.
+- In browser devtools, auth cookies are present with `Secure` and expected `SameSite`.
+- Task CRUD works after page reload.
 
 ---
 
